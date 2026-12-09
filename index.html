@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>穹顶 · 球内照片画廊</title>
+<meta name="description" content="置身球体内部的 3D 照片画廊：照片贴附于球内壁，转动镜头即可环视全部影像。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="scene"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+</div>
+
+<!-- 装载中 -->
+<div id="loader" class="loader">
+  <div class="loader-mark" aria-hidden="true">
+    <svg viewBox="0 0 64 64" width="64" height="64">
+      <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1" />
+      <circle cx="32" cy="32" r="26" fill="none" stroke="var(--accent)" stroke-width="1.5"
+              stroke-dasharray="163" stroke-dashoffset="118" stroke-linecap="round" />
+      <circle cx="32" cy="32" r="3.5" fill="var(--accent)" />
+    </svg>
+  </div>
+  <p class="loader-text">正在装载影像 <span id="loader-pct" class="mono">0%</span></p>
+</div>
+
+<!-- 左上：标题 -->
+<header class="hud hud-tl">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.2">
+        <circle cx="16" cy="16" r="13" />
+        <ellipse cx="16" cy="16" rx="13" ry="5" />
+        <ellipse cx="16" cy="16" rx="5" ry="13" />
+      </svg>
+    </span>
+    <div class="brand-text">
+      <h1 class="brand-title">穹顶</h1>
+      <p class="brand-sub">球内照片画廊</p>
+    </div>
+  </div>
+  <p class="brand-meta"><span id="photo-count" class="mono">0</span> 幅影像 · 拖动以环视</p>
+</header>
+
+<!-- 右上：工具 -->
+<nav class="hud hud-tr" aria-label="站点工具">
+  <button class="icon-btn" id="btn-fps" type="button" aria-label="第一人称视角" title="第一人称视角 (L)" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="2.4" />
+    </svg>
+  </button>
+  <button class="icon-btn" id="btn-index" type="button" aria-label="影像索引" title="影像索引 (G)">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <rect x="3" y="3" width="7.5" height="7.5" rx="1.4" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.4" />
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.4" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.4" />
+    </svg>
+  </button>
+  <button class="icon-btn" id="btn-spin" type="button" aria-label="自动旋转" title="自动旋转 (R)" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20.5 12a8.5 8.5 0 1 1-2.9-6.4" /><path d="M20.5 4.2v4.6h-4.6" />
+    </svg>
+  </button>
+  <button class="icon-btn" id="btn-full" type="button" aria-label="全屏" title="全屏 (F)">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <path d="M8.5 3.5H5.8A2.3 2.3 0 0 0 3.5 5.8v2.7" /><path d="M15.5 3.5h2.7A2.3 2.3 0 0 1 20.5 5.8v2.7" />
+      <path d="M8.5 20.5H5.8a2.3 2.3 0 0 1-2.3-2.3v-2.7" /><path d="M15.5 20.5h2.7a2.3 2.3 0 0 0 2.3-2.3v-2.7" />
+    </svg>
+  </button>
+  <button class="icon-btn" id="btn-help" type="button" aria-label="操作说明" title="操作说明 (?)">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1 1-1.1 1.7" /><circle cx="12" cy="16.8" r=".7" fill="currentColor" stroke="none" />
+    </svg>
+  </button>
+</nav>
+
+<!-- 左下：操作提示 -->
+<div class="hud hud-bl" id="hints">
+  <p class="hint-line"><span class="key">点击空白处</span> 或 <span class="key">L</span> 第一人称视角 · 鼠标即视线</p>
+  <p class="hint-line"><span class="key">滚轮</span> 环视球内 · 360° 自由转身</p>
+  <p class="hint-line"><span class="key">拖动</span> 快速转身</p>
+  <p class="hint-line"><span class="key">Shift</span>+<span class="key">滚轮</span> 上下俯仰 · <span class="key">Ctrl</span>+<span class="key">滚轮</span> 推近拉远</p>
+  <p class="hint-line"><span class="key">左键</span> 推近细看 · <span class="key">右键</span> 返回原视图</p>
+  <p class="hint-line"><span class="key">G</span> 影像索引 · <span class="key">R</span> 自动旋转 · <span class="key">?</span> 说明</p>
+</div>
+
+<!-- 右下：方位雷达 -->
+<div class="hud hud-br">
+  <div class="radar-wrap">
+    <canvas id="radar" width="264" height="264" aria-label="方位雷达"></canvas>
+    <span class="radar-label mono">方位</span>
+  </div>
+</div>
+
+<!-- 选中照片的标题（第一人称模式，画面中央的中轴指针选中目标） -->
+<div id="select-caption" class="select-caption" aria-live="polite"></div>
+
+<!-- 进入第一人称的引导 -->
+<div id="fps-hint" class="fps-hint">
+  <span class="fps-hint-key">点击画面空白处</span> 或按 <span class="fps-hint-key">L</span>
+  进入第一人称视角 · 鼠标即视线 · <span class="fps-hint-key">Esc</span> 退出
+</div>
+
+<!-- 悬停提示 -->
+<div id="tooltip" class="tooltip" role="status" aria-live="polite"></div>
+
+<!-- 聚焦模式信息条 -->
+<div id="focusbar" class="focusbar" aria-hidden="true">
+  <div class="focus-meta">
+    <p class="focus-idx mono"><span id="focus-idx">01</span> / <span id="focus-total">00</span></p>
+    <h2 class="focus-title" id="focus-title"></h2>
+    <p class="focus-cap" id="focus-cap"></p>
+  </div>
+  <div class="focus-nav">
+    <button class="ghost-btn" id="focus-prev" type="button" aria-label="上一幅">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+    </button>
+    <button class="ghost-btn" id="focus-next" type="button" aria-label="下一幅">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg>
+    </button>
+    <button class="ghost-btn ghost-btn-wide" id="focus-close" type="button">返回原视图 <span class="key">右键</span> <span class="key">Esc</span></button>
+  </div>
+</div>
+
+<!-- 影像索引 -->
+<section id="index-panel" class="sheet" aria-hidden="true" aria-label="影像索引">
+  <header class="sheet-head">
+    <div>
+      <h2 class="sheet-title">影像索引</h2>
+      <p class="sheet-sub">点击任意缩略图，镜头直接转向该幅</p>
+    </div>
+    <button class="ghost-btn" id="index-close" type="button">关闭 <span class="key">Esc</span></button>
+  </header>
+  <div class="index-grid" id="index-grid"></div>
+</section>
+
+<!-- 操作说明 -->
+<section id="help-panel" class="sheet sheet-narrow" aria-hidden="true" aria-label="操作说明">
+  <header class="sheet-head">
+    <div>
+      <h2 class="sheet-title">操作说明</h2>
+      <p class="sheet-sub">你正站在球体内部，照片贴附在四周内壁</p>
+    </div>
+    <button class="ghost-btn" id="help-close" type="button">关闭 <span class="key">Esc</span></button>
+  </header>
+  <dl class="help-list">
+    <div><dt>点击空白处 / L</dt><dd>进入第一人称视角：鼠标移动即转动镜头，360° 无死角</dd></div>
+    <div><dt>第一人称下 E / 左键</dt><dd>把中央指针所指的那张照片推到眼前细看</dd></div>
+    <div><dt>滚动滚轮</dt><dd>环视球体，可连续转满 360°</dd></div>
+    <div><dt>拖动鼠标 / 单指滑动</dt><dd>快速转动镜头</dd></div>
+    <div><dt>Shift + 滚轮</dt><dd>上下俯仰视线</dd></div>
+    <div><dt>Ctrl / Alt + 滚轮</dt><dd>推近或拉远视野</dd></div>
+    <div><dt>左键 / 点击照片</dt><dd>把它推到眼前放大细看，画面始终保持端正</dd></div>
+    <div><dt>右键</dt><dd>退回原视图</dd></div>
+    <div><dt>方向键</dt><dd>微调视线方向</dd></div>
+    <div><dt>G</dt><dd>打开影像索引</dd></div>
+    <div><dt>R</dt><dd>开关自动旋转</dd></div>
+    <div><dt>F</dt><dd>全屏 / 退出全屏</dd></div>
+    <div><dt>Esc</dt><dd>退出第一人称 / 放大 / 面板</dd></div>
+  </dl>
+  <div class="help-note">
+    <h3>替换成你自己的照片</h3>
+    <p>把图片放进 <code>photos/</code> 目录，在项目里运行 <code>node add-photos.mjs</code>，刷新页面即可。新图会自动占用球内壁上的空位。</p>
+  </div>
+</section>
+
+<!-- 轻提示 -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="photos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

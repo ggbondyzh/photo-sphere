@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="533" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#291c20"/><stop offset="1" stop-color="#0d0809"/>
+    </linearGradient>
+    <radialGradient id="haze" cx="0.72" cy="0.3" r="0.72">
+      <stop offset="0" stop-color="#eda3a0" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#eda3a0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg)"/>
+  <rect width="1200" height="800" fill="url(#haze)"/>
+  <path d="M160 -40 L280 -40 L-20 840 L-140 840 Z" fill="#eda3a0" fill-opacity="0.17"/><path d="M370 -40 L490 -40 L190 840 L70 840 Z" fill="#eda3a0" fill-opacity="0.15"/><path d="M580 -40 L700 -40 L400 840 L280 840 Z" fill="#eda3a0" fill-opacity="0.13"/><path d="M790 -40 L910 -40 L610 840 L490 840 Z" fill="#eda3a0" fill-opacity="0.11"/><path d="M1000 -40 L1120 -40 L820 840 L700 840 Z" fill="#eda3a0" fill-opacity="0.09"/>
+  <rect x="26" y="26" width="1148" height="748" fill="none" stroke="#ffffff" stroke-opacity="0.11" stroke-width="2.5"/>
+  <text x="58" y="742" font-family="Consolas, Menlo, monospace" font-size="30" letter-spacing="7" fill="#ffffff" fill-opacity="0.45">SAMPLE 17</text>
+  <text x="1142" y="742" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="22" letter-spacing="5" fill="#eda3a0" fill-opacity="0.6">PHOTO DOME</text>
+</svg>

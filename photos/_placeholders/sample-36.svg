@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="533" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e2618"/><stop offset="1" stop-color="#0a0d07"/>
+    </linearGradient>
+    <radialGradient id="haze" cx="0.72" cy="0.3" r="0.72">
+      <stop offset="0" stop-color="#bcd189" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#bcd189" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg)"/>
+  <rect width="1200" height="800" fill="url(#haze)"/>
+  <path d="M-40 120 Q 300 60 600 120 T 1240 90" fill="none" stroke="#bcd189" stroke-opacity="0.38" stroke-width="3.2"/><path d="M-40 166 Q 300 102 600 166 T 1240 136" fill="none" stroke="#bcd189" stroke-opacity="0.36" stroke-width="3.2"/><path d="M-40 212 Q 300 144 600 212 T 1240 182" fill="none" stroke="#bcd189" stroke-opacity="0.34" stroke-width="3.2"/><path d="M-40 258 Q 300 186 600 258 T 1240 228" fill="none" stroke="#bcd189" stroke-opacity="0.31" stroke-width="3.2"/><path d="M-40 304 Q 300 228 600 304 T 1240 274" fill="none" stroke="#bcd189" stroke-opacity="0.29" stroke-width="3.2"/><path d="M-40 350 Q 300 270 600 350 T 1240 320" fill="none" stroke="#bcd189" stroke-opacity="0.27" stroke-width="3.2"/><path d="M-40 396 Q 300 312 600 396 T 1240 366" fill="none" stroke="#bcd189" stroke-opacity="0.25" stroke-width="3.2"/><path d="M-40 442 Q 300 354 600 442 T 1240 412" fill="none" stroke="#bcd189" stroke-opacity="0.23" stroke-width="3.2"/><path d="M-40 488 Q 300 396 600 488 T 1240 458" fill="none" stroke="#bcd189" stroke-opacity="0.20" stroke-width="3.2"/><path d="M-40 534 Q 300 438 600 534 T 1240 504" fill="none" stroke="#bcd189" stroke-opacity="0.18" stroke-width="3.2"/><path d="M-40 580 Q 300 480 600 580 T 1240 550" fill="none" stroke="#bcd189" stroke-opacity="0.16" stroke-width="3.2"/><path d="M-40 626 Q 300 522 600 626 T 1240 596" fill="none" stroke="#bcd189" stroke-opacity="0.14" stroke-width="3.2"/><path d="M-40 672 Q 300 564 600 672 T 1240 642" fill="none" stroke="#bcd189" stroke-opacity="0.12" stroke-width="3.2"/><path d="M-40 718 Q 300 606 600 718 T 1240 688" fill="none" stroke="#bcd189" stroke-opacity="0.09" stroke-width="3.2"/>
+  <rect x="26" y="26" width="1148" height="748" fill="none" stroke="#ffffff" stroke-opacity="0.11" stroke-width="2.5"/>
+  <text x="58" y="742" font-family="Consolas, Menlo, monospace" font-size="30" letter-spacing="7" fill="#ffffff" fill-opacity="0.45">SAMPLE 36</text>
+  <text x="1142" y="742" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="22" letter-spacing="5" fill="#bcd189" fill-opacity="0.6">PHOTO DOME</text>
+</svg>

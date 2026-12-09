@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="533" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#13272a"/><stop offset="1" stop-color="#080f11"/>
+    </linearGradient>
+    <radialGradient id="haze" cx="0.72" cy="0.3" r="0.72">
+      <stop offset="0" stop-color="#66dcc2" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#66dcc2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg)"/>
+  <rect width="1200" height="800" fill="url(#haze)"/>
+  <path d="M0 520 H1200" stroke="#66dcc2" stroke-opacity="0.42" stroke-width="3.5"/>
+    <circle cx="760" cy="520" r="150" fill="#66dcc2" fill-opacity="0.16"/>
+    <circle cx="760" cy="520" r="92" fill="#66dcc2" fill-opacity="0.26"/>
+    <circle cx="760" cy="520" r="46" fill="#66dcc2" fill-opacity="0.62"/>
+  <rect x="26" y="26" width="1148" height="748" fill="none" stroke="#ffffff" stroke-opacity="0.11" stroke-width="2.5"/>
+  <text x="58" y="742" font-family="Consolas, Menlo, monospace" font-size="30" letter-spacing="7" fill="#ffffff" fill-opacity="0.45">SAMPLE 20</text>
+  <text x="1142" y="742" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="22" letter-spacing="5" fill="#66dcc2" fill-opacity="0.6">PHOTO DOME</text>
+</svg>
