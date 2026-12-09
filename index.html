@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=20261209d" />
+<link rel="stylesheet" href="styles.css?v=20261209e" />
 </head>
 <body>
 
@@ -92,7 +92,7 @@
   <div class="hints-touch">
     <p class="hint-line">单指滑动 · 环视四周</p>
     <p class="hint-line">双指捏合 · 推近拉远</p>
-    <p class="hint-line">轻点照片 · 放大细看</p>
+    <p class="hint-line">准心对准 · 轻点选中</p>
   </div>
 </div>
 
@@ -104,7 +104,10 @@
   </div>
 </div>
 
-<!-- 选中照片的标题（第一人称模式，画面中央的中轴指针选中目标） -->
+<!-- 中央准心：触屏上代替鼠标 hover 的瞄准点，转动视角对准照片后轻点选中 -->
+<div id="reticle" class="reticle" aria-hidden="true"><span></span></div>
+
+<!-- 选中照片的标题（第一人称 / 触屏准心选中的目标） -->
 <div id="select-caption" class="select-caption" aria-live="polite"></div>
 
 <!-- 进入第一人称的引导 -->
@@ -173,7 +176,7 @@
   <dl class="help-list hints-touch">
     <div><dt>单指滑动</dt><dd>环视球内四周，可转满 360°</dd></div>
     <div><dt>双指捏合</dt><dd>推近或拉远视野</dd></div>
-    <div><dt>轻点照片</dt><dd>推到眼前放大细看，画面始终保持端正</dd></div>
+    <div><dt>中央准心</dt><dd>转动视角让准心对准照片，准心与标题会高亮；轻点画面即选中并推到眼前细看</dd></div>
     <div><dt>放大后左右滑</dt><dd>切换上一张 / 下一张</dd></div>
     <div><dt>右上角图标</dt><dd>索引、自动旋转、全屏与说明</dd></div>
   </dl>
@@ -186,9 +189,9 @@
 <!-- 轻提示 -->
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="vendor/three.min.js?v=20261209d"></script>
-<script src="photos.js?v=20261209d"></script>
-<script src="photo-meta.js?v=20261209d"></script>
-<script src="app.js?v=20261209d"></script>
+<script src="vendor/three.min.js?v=20261209e"></script>
+<script src="photos.js?v=20261209e"></script>
+<script src="photo-meta.js?v=20261209e"></script>
+<script src="app.js?v=20261209e"></script>
 </body>
 </html>

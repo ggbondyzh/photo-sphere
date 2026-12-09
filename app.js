@@ -42,6 +42,8 @@
                 (navigator.maxTouchPoints > 0 && !window.matchMedia('(pointer: fine)').matches);
 
   var $ = function (s) { return document.querySelector(s); };
+  // 供 CSS 区分交互模型：触屏显示中央准心、隐藏桌面悬停提示
+  if (isTouch) document.body.classList.add('touch-mode');
   var canvas = $('#scene');
   var loaderEl = $('#loader');
   var loaderPct = $('#loader-pct');
@@ -601,6 +603,19 @@
     fovBeforeFocus: CFG.fov
   };
 
+  // 只读调试钩子：URL 带 ?probe=1 时供自动化验证交互，正常访问零影响
+  if (location.search.indexOf('probe=1') >= 0) {
+    window.__domeProbe = function () {
+      return {
+        yaw: state.yaw, pitch: state.pitch,
+        velYaw: state.velYaw, velPitch: state.velPitch,
+        mode: state.mode, focusIndex: state.focus ? state.focus.panel.index : -1,
+        reticleOn: !!(reticleEl && reticleEl.classList.contains('on')),
+        selectedIndex: state.selected ? state.selected.index : -1
+      };
+    };
+  }
+
   function yawPitchFromDir(dir) {
     return {
       yaw: Math.atan2(-dir.x, -dir.z),
@@ -705,10 +720,21 @@
       if (isTouch) focusSwipeX += dx;
       return;
     }
-    // 触屏拖动面积大，稍微提高灵敏度手感更跟手
-    var gain = isTouch ? 1.35 : 1;
-    state.velYaw += dx * CFG.dragSpeed * gain;
-    state.velPitch += dy * CFG.dragSpeed * gain;
+    if (isTouch) {
+      // 触屏是直接操控：手停画面就停。
+      // 桌面用「速度累加 + 每帧 ×0.9 衰减」的惯性手感，累计转角约为瞬时速度的 10 倍；
+      // 手指移动会产生十几个 move 事件，速度被堆高，松手后再滑 40 帧 —— 这正是
+      // 「随便划一下就跳很多」的来源。这里直接改角度、清空速度，并按 4 倍增益
+      // 补偿掉去掉惯性后损失的转角（俯仰再乘 0.6，避免上下划一下就翻到天顶）。
+      var gain = 4;
+      state.yaw += dx * CFG.dragSpeed * gain;
+      state.pitch = THREE.MathUtils.clamp(state.pitch + dy * CFG.dragSpeed * gain * 0.6, -1.45, 1.45);
+      state.velYaw = 0;
+      state.velPitch = 0;
+    } else {
+      state.velYaw += dx * CFG.dragSpeed;
+      state.velPitch += dy * CFG.dragSpeed;
+    }
   });
 
   function endDrag(e) {
@@ -790,7 +816,8 @@
 
     // 触屏：拖动阈值放宽到 14px（手指不如鼠标精确），点空白处不进入无意义的第一人称
     if (state.moved > (isTouch ? 14 : 8)) return;
-    var p = pickPanel();
+    // 触屏：以画面中央准心为准，不用触点位置（手指会挡画面、触点也不精确）
+    var p = isTouch ? pickCenter() : pickPanel();
     if (!p) {
       if (!isTouch) enterFPS();   // 桌面点空白处 → 第一人称；触屏忽略
       return;
@@ -922,6 +949,7 @@
   }
 
   var captionEl = $('#select-caption');
+  var reticleEl = $('#reticle');
 
   // 当前选中的照片：普通模式＝鼠标悬停，第一人称＝画面中央的中轴指针
   function setSelection(p) {
@@ -929,7 +957,10 @@
     state.selected = p;
     for (var i = 0; i < panels.length; i++) panels[i].target = (panels[i] === p) ? 1 : 0;
     captionEl.textContent = p ? (p.kind === 'photo' ? p.photo.title : '空位 · 待添加') : '';
-    captionEl.classList.toggle('on', !!p && state.fps);
+    var aimed = !!p && isTouch && state.mode === 'free';
+    // 触屏准心选中时也显示标题；桌面仍只在第一人称显示
+    captionEl.classList.toggle('on', aimed || (!!p && state.fps));
+    if (reticleEl) reticleEl.classList.toggle('on', aimed);
   }
 
   function setHover(p) {
@@ -1270,6 +1301,10 @@
     if (state.mode === 'free' && pickTimer >= 0.033) {
       pickTimer = 0;
       if (state.fps) {
+        setHover(null);
+        setSelection(pickCenter());
+      } else if (isTouch) {
+        // 触屏准心常驻中央：转动视角即瞄准，实时高亮对准的照片，轻点确认
         setHover(null);
         setSelection(pickCenter());
       } else if (state.dragging) {
