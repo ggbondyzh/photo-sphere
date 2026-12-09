@@ -65,7 +65,7 @@
   }
 
   var scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05070b);
+  scene.background = new THREE.Color(0x0a0807);
 
   var camera = new THREE.PerspectiveCamera(CFG.fov, window.innerWidth / window.innerHeight, 0.05, 90);
   camera.rotation.order = 'YXZ';
@@ -163,20 +163,54 @@
     return slots;
   }
 
-  /* ---------------- 背景：渐变穹壁 + 星尘 ---------------- */
+  /* ---------------- 背景：暖色展厅穹壁 + 浮尘 ----------------
+     照片是暖色调的生活留影，背景用冷蓝星空会把它们衬得像太空站展品。
+     这里用程序生成的暖褐球壁：纵向渐变定空间，几处柔光斑造纵深，
+     极淡颗粒去塑料感。全程 canvas 生成，零网络请求。               */
 
   function makeSkyTexture() {
+    var W = isTouch ? 512 : 1024;
+    var H = isTouch ? 256 : 512;
     var c = document.createElement('canvas');
-    c.width = 8; c.height = 512;
+    c.width = W; c.height = H;
     var ctx = c.getContext('2d');
-    var g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0.00, '#04060a');
-    g.addColorStop(0.28, '#070c15');
-    g.addColorStop(0.52, '#0b1220');
-    g.addColorStop(0.72, '#080d16');
-    g.addColorStop(1.00, '#03050a');
+
+    // 纵向渐变：顶暗 → 中段回暖 → 底沉，模拟展厅墙面受光
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0.00, '#0a0807');
+    g.addColorStop(0.18, '#14100d');
+    g.addColorStop(0.42, '#2c2119');
+    g.addColorStop(0.60, '#271c15');
+    g.addColorStop(0.82, '#130e0b');
+    g.addColorStop(1.00, '#090706');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 8, 512);
+    ctx.fillRect(0, 0, W, H);
+
+    // 几处柔和暖光斑，打破"绕球一圈都一样"的平板感
+    var glows = [
+      { x: 0.16, y: 0.40, r: 0.34, c: 'rgba(236,170,96,0.24)' },
+      { x: 0.49, y: 0.33, r: 0.28, c: 'rgba(255,196,132,0.19)' },
+      { x: 0.80, y: 0.47, r: 0.36, c: 'rgba(214,142,84,0.21)' },
+      { x: 0.33, y: 0.68, r: 0.26, c: 'rgba(196,138,96,0.15)' }
+    ];
+    glows.forEach(function (o) {
+      var cx = o.x * W, cy = o.y * H, rr = o.r * H * 2.2;
+      var rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      rg.addColorStop(0, o.c);
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+    });
+
+    // 极淡胶片颗粒：只为消除纯色渐变的塑料感，强度刻意压得很低
+    var img = ctx.getImageData(0, 0, W, H);
+    var d = img.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var n = (Math.random() - 0.5) * 7;
+      d[i] += n; d[i + 1] += n * 0.9; d[i + 2] += n * 0.8;
+    }
+    ctx.putImageData(img, 0, 0);
+
     var tex = new THREE.CanvasTexture(c);
     if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -187,9 +221,9 @@
     c.width = c.height = 64;
     var ctx = c.getContext('2d');
     var g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
+    g.addColorStop(0, 'rgba(255,232,196,1)');
+    g.addColorStop(0.25, 'rgba(255,210,160,0.5)');
+    g.addColorStop(1, 'rgba(255,190,140,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
@@ -204,10 +238,10 @@
     scene.add(sky);
 
     var starTex = makeStarTexture();
+    // 冷白星点降成稀疏暖色浮尘：有空气感即可，不抢照片的戏
     var layers = [
-      { count: 620, r: 17.5, size: 0.10, opacity: 0.55 },
-      { count: 240, r: 18.5, size: 0.19, opacity: 0.8 },
-      { count: 70, r: 19.0, size: 0.30, opacity: 0.95 }
+      { count: 260, r: 17.5, size: 0.09, opacity: 0.42 },
+      { count: 90, r: 18.5, size: 0.15, opacity: 0.62 }
     ];
     layers.forEach(function (L) {
       var pos = new Float32Array(L.count * 3);
@@ -229,8 +263,8 @@
     });
   })();
 
-  var MATTE_BASE = new THREE.Color(0x0d121b);
-  var MATTE_HOVER = new THREE.Color(0x2a2318);
+  var MATTE_BASE = new THREE.Color(0x17120f);
+  var MATTE_HOVER = new THREE.Color(0x332718);
 
   // 选中照片时露在照片外圈的柔和光晕
   function makeHaloTexture() {
@@ -388,7 +422,7 @@
         // 背板：略大于照片，形成画框
         var matteGeo = panelGeo(slot, dphi * 1.10, dtheta * 1.06, R_MATTE);
         var matte = new THREE.Mesh(matteGeo, new THREE.MeshBasicMaterial({
-          color: 0x0d121b, side: THREE.BackSide, transparent: true, toneMapped: false
+          color: 0x17120f, side: THREE.BackSide, transparent: true, toneMapped: false
         }));
         photoGroup.add(matte);
 
@@ -454,7 +488,7 @@
 
       var matteGeo = panelGeo(slot, dphi * 1.10, dtheta * 1.06, R_MATTE);
       var matte = new THREE.Mesh(matteGeo, new THREE.MeshBasicMaterial({
-        color: 0x0d121b, side: THREE.BackSide, transparent: true, toneMapped: false
+        color: 0x17120f, side: THREE.BackSide, transparent: true, toneMapped: false
       }));
       photoGroup.add(matte);
 
@@ -472,7 +506,7 @@
       var faceCenter = slot.dir.clone().multiplyScalar(CFG.radius * R_FACE);
       faceGeo.translate(-faceCenter.x, -faceCenter.y, -faceCenter.z);
       var face = new THREE.Mesh(faceGeo, new THREE.MeshBasicMaterial({
-        color: 0x111820, side: THREE.BackSide, transparent: true, toneMapped: false
+        color: 0x1c1510, side: THREE.BackSide, transparent: true, toneMapped: false
       }));
       face.position.copy(faceCenter);
       photoGroup.add(face);
