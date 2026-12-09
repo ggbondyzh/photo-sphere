@@ -37,6 +37,10 @@
     maxTexDim: PHOTOS.length > 30 ? 1200 : 1400
   };
 
+  // 触屏设备：无鼠标、无指针锁定，交互走触摸专用路径
+  var isTouch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
+                (navigator.maxTouchPoints > 0 && !window.matchMedia('(pointer: fine)').matches);
+
   var $ = function (s) { return document.querySelector(s); };
   var canvas = $('#scene');
   var loaderEl = $('#loader');
@@ -48,7 +52,8 @@
 
   /* ---------------- 渲染器 / 场景 ---------------- */
 
-  var pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
+  // 手机 GPU 弱、屏幕小，限制像素比避免高分屏下渲染过载
+  var pixelRatio = Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 1.75);
 
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(pixelRatio);
@@ -576,10 +581,27 @@
 
   /* ---------------- 指针交互 ---------------- */
 
+  // 统一用 Pointer Events 管理触点：单指拖动环视，双指捏合缩放
+  var activePointers = {};   // pointerId -> {x, y}
+  var pointerCount = 0;
   var pinchDist = 0;
+  var suppressClick = false; // 捏合/多指后抑制紧随的 click，避免误进聚焦
+  var focusSwipeX = 0;        // 聚焦模式下的水平滑动累积量
+
+  function points() {
+    var arr = [];
+    for (var id in activePointers) arr.push(activePointers[id]);
+    return arr;
+  }
+  function currentPinch() {
+    var pts = points();
+    if (pts.length < 2) return 0;
+    var dx = pts[0].x - pts[1].x, dy = pts[0].y - pts[1].y;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
 
   canvas.addEventListener('pointerdown', function (e) {
-    // 右键：退回原视图
+    // 右键：退回原视图（触屏无右键）
     if (e.button === 2) {
       e.preventDefault();
       if (state.mode === 'focus') exitFocus();
@@ -587,9 +609,21 @@
     }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     state.idle = 0;
+    activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    pointerCount++;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 指针锁定下不可用 */ }
 
-    // 第一人称：按下即选中央那张（指针锁定下 click 事件不可靠）
-    if (state.fps && state.mode === 'free') {
+    // 第二指落下：立刻中止单指拖动，转入捏合
+    if (pointerCount >= 2) {
+      state.dragging = false;
+      pinchDist = currentPinch();
+      suppressClick = true;
+      canvas.style.cursor = '';
+      return;
+    }
+
+    // 第一人称：按下即选中央那张（仅鼠标路径，触屏已禁用第一人称）
+    if (state.fps && state.mode === 'free' && !isTouch) {
       var cp = pickCenter();
       if (cp && cp.kind === 'photo') enterFocus(cp);
       else if (cp) toast('这是预留空位 — 把照片放进 photos/ 后运行 node add-photos.mjs');
@@ -600,7 +634,7 @@
     state.moved = 0;
     state.lastX = e.clientX;
     state.lastY = e.clientY;
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 指针锁定下不可用 */ }
+    focusSwipeX = 0;
     canvas.style.cursor = 'grabbing';
   });
 
@@ -608,6 +642,23 @@
     state.pointer.x = e.clientX;
     state.pointer.y = e.clientY;
     state.pointer.inside = true;
+
+    if (!activePointers[e.pointerId]) return;
+    activePointers[e.pointerId].x = e.clientX;
+    activePointers[e.pointerId].y = e.clientY;
+
+    // 双指捏合：按两指间距变化缩放视野
+    if (pointerCount >= 2) {
+      var d = currentPinch();
+      if (pinchDist && d) {
+        var k = (d - pinchDist) * 0.06;
+        state.fov = THREE.MathUtils.clamp(state.fov + k * 6, CFG.fovMin, CFG.fovMax);
+        state.idle = 0;
+      }
+      pinchDist = d;
+      return;
+    }
+
     if (!state.dragging) return;
     var dx = e.clientX - state.lastX;
     var dy = e.clientY - state.lastY;
@@ -615,22 +666,39 @@
     state.lastY = e.clientY;
     state.moved += Math.abs(dx) + Math.abs(dy);
     state.idle = 0;
-    if (state.mode === 'focus') return;
-    state.velYaw += dx * CFG.dragSpeed;
-    state.velPitch += dy * CFG.dragSpeed;
+    // 聚焦模式：触屏上左右滑动切换照片
+    if (state.mode === 'focus') {
+      if (isTouch) focusSwipeX += dx;
+      return;
+    }
+    // 触屏拖动面积大，稍微提高灵敏度手感更跟手
+    var gain = isTouch ? 1.35 : 1;
+    state.velYaw += dx * CFG.dragSpeed * gain;
+    state.velPitch += dy * CFG.dragSpeed * gain;
   });
 
   function endDrag(e) {
-    if (!state.dragging) return;
-    state.dragging = false;
-    canvas.style.cursor = '';
+    if (activePointers[e.pointerId]) {
+      delete activePointers[e.pointerId];
+      pointerCount = Math.max(0, pointerCount - 1);
+    }
     try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    if (pointerCount < 2) pinchDist = 0;
+    if (pointerCount === 0) {
+      state.dragging = false;
+      canvas.style.cursor = '';
+      // 聚焦模式松手：水平滑动超过阈值则切换上一张/下一张
+      if (isTouch && state.mode === 'focus' && Math.abs(focusSwipeX) > 55) {
+        focusStep(focusSwipeX < 0 ? 1 : -1);
+        focusSwipeX = 0;
+      }
+    }
   }
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('pointerleave', function () {
     state.pointer.inside = false;
-    if (!state.dragging) canvas.style.cursor = '';
+    if (pointerCount === 0) canvas.style.cursor = '';
   });
 
   // 滚轮 = 环视球体（可无限 360°），无需按住拖拽
@@ -676,33 +744,23 @@
     state.velYaw -= turn * 0.12;
   }, { passive: false });
 
-  // 双指捏合
-  canvas.addEventListener('touchmove', function (e) {
-    if (e.touches.length !== 2) { pinchDist = 0; return; }
-    e.preventDefault();
-    var dx = e.touches[0].clientX - e.touches[1].clientX;
-    var dy = e.touches[0].clientY - e.touches[1].clientY;
-    var d = Math.sqrt(dx * dx + dy * dy);
-    if (pinchDist) {
-      var k = (d - pinchDist) * 0.06;
-      state.fov = THREE.MathUtils.clamp(state.fov + k * 6, CFG.fovMin, CFG.fovMax);
-    }
-    pinchDist = d;
-  }, { passive: false });
-  canvas.addEventListener('touchend', function () { pinchDist = 0; });
-
   canvas.addEventListener('contextmenu', function (e) {
     e.preventDefault();
     if (state.mode === 'focus') exitFocus();
   });
 
   canvas.addEventListener('click', function (e) {
+    if (suppressClick) { suppressClick = false; return; }  // 捏合后的误触发
     if (state.mode === 'focus') return;
     if (state.fps) return;   // 第一人称下已在 pointerdown 中处理，避免重复触发
 
-    if (state.moved > 8) return;   // 拖动结束时不要误触
+    // 触屏：拖动阈值放宽到 14px（手指不如鼠标精确），点空白处不进入无意义的第一人称
+    if (state.moved > (isTouch ? 14 : 8)) return;
     var p = pickPanel();
-    if (!p) { enterFPS(); return; } // 点在空白处 → 进入第一人称
+    if (!p) {
+      if (!isTouch) enterFPS();   // 桌面点空白处 → 第一人称；触屏忽略
+      return;
+    }
     if (p.kind === 'photo') enterFocus(p);
     else toast('这是预留空位 — 把照片放进 photos/ 后运行 node add-photos.mjs');
   });
@@ -710,6 +768,7 @@
   /* ---------------- 第一人称（指针锁定） ---------------- */
 
   function enterFPS() {
+    if (isTouch) return;   // 触屏无指针锁定，第一人称不可用
     if (state.mode === 'focus') exitFocus();
     if (document.pointerLockElement === canvas) return;
     var fallback = function () {
@@ -769,7 +828,7 @@
     if (k === 'g') { toggleIndex(); return; }
     if (k === 'r') { toggleSpin(); return; }
     if (k === 'f') { toggleFullscreen(); return; }
-    if (k === 'l') { toggleFPS(); return; }
+    if (k === 'l') { if (!isTouch) toggleFPS(); return; }
     if (k === '?' || k === '/') { toggleHelp(); return; }
     if (k === 'e' || k === 'enter') {
       if (state.fps) {

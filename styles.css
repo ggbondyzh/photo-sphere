@@ -436,28 +436,65 @@ body.focusing .hud-bl { opacity: 0.12; transition: opacity .3s ease; }
 body.focusing .hud-br { opacity: 0.35; transition: opacity .3s ease; }
 .hud-bl, .hud-br { transition: opacity .3s ease; }
 
-/* ---------- 响应式 ---------- */
+/* ---------- 输入方式切换：默认桌面，触屏设备显示触摸提示 ---------- */
+.hints-touch, .hint-touch { display: none; }
+
+@media (hover: none) and (pointer: coarse) {
+  .hints-desktop, .hint-desktop, .desktop-only, .fps-hint { display: none !important; }
+  .hints-touch { display: block; }
+  .hint-touch { display: inline; }
+  /* 触摸目标放大到 44px，符合移动端可点按尺寸 */
+  .icon-btn { width: 44px; height: 44px; border-radius: 12px; }
+  .ghost-btn { height: 44px; padding: 0 16px; }
+}
+
+/* ---------- 移动端 ---------- */
 @media (max-width: 720px) {
-  .hud-tl { top: 18px; left: 18px; }
-  .hud-tr { top: 16px; right: 16px; }
-  .hud-bl { bottom: 18px; left: 18px; }
+  /* 刘海屏安全区：HUD 避开状态栏与底部手势条 */
+  .hud-tl { top: calc(18px + env(safe-area-inset-top, 0px)); left: calc(16px + env(safe-area-inset-left, 0px)); }
+  .hud-tr { top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); gap: 6px; }
+  .hud-bl { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: calc(16px + env(safe-area-inset-left, 0px)); }
   .hud-br { display: none; }
-  .brand-title { font-size: 17px; }
-  .hint-line:nth-child(n + 3) { display: none; }
+  .brand-mark { width: 36px; height: 36px; }
+  .brand-title { font-size: 16px; }
+  .brand-sub { font-size: 10px; }
+  .brand-meta { margin-top: 8px; font-size: 10.5px; }
+  .hint-line { font-size: 11px; margin-bottom: 3px; }
+
   .focusbar {
-    left: 12px; right: 12px; bottom: 16px;
+    left: 12px; right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     transform: translate(0, 18px);
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
-    padding: 16px;
+    gap: 12px;
+    padding: 14px 16px;
   }
   .focusbar.on { transform: translate(0, 0); }
   .focus-title { font-size: 18px; }
-  .focus-nav { justify-content: space-between; }
-  .sheet { padding: 22px 16px 30px; }
+  .focus-cap { font-size: 12px; max-width: none; }
+  .focus-nav { justify-content: space-between; gap: 10px; }
+  .focus-nav .ghost-btn { flex: 1; justify-content: center; }
+
+  /* 索引面板：两列小卡片，适配窄屏 */
+  .sheet { padding: calc(20px + env(safe-area-inset-top, 0px)) 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
   .sheet-title { font-size: 20px; }
+  .sheet-head { align-items: center; gap: 12px; }
   .help-list > div { grid-template-columns: 1fr; gap: 4px; }
+  .index-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 18px 2px 8px; }
+  .index-item img { height: 92px; }
+  .index-item figcaption { font-size: 10.5px; padding: 7px 8px; }
+
+  /* 聚焦模式下隐藏底部提示，把空间留给信息条 */
+  body.focusing .hud-bl { opacity: 0; pointer-events: none; }
+}
+
+/* 手机横屏：压缩竖向占位 */
+@media (max-width: 720px) and (orientation: landscape) {
+  .hud-bl { display: none; }
+  .brand-meta { display: none; }
+  .focusbar { bottom: 8px; padding: 10px 14px; gap: 8px; }
+  .focus-cap { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
