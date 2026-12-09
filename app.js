@@ -351,7 +351,8 @@
 
   var slots = [];
 
-  function buildPanels() {
+  // 降级路径：清单缺失时仍按老方式工作（等全部原图下载完再建布局）
+  function buildPanelsLegacy() {
     var total = PHOTOS.length;
     var done = 0;
 
@@ -425,6 +426,117 @@
         p.print = buildPrint(slot, dphi, dtheta, t);
       });
     });
+  }
+
+  /* ---------------- 分阶段加载 ---------------- */
+
+  // 用尺寸清单即时建好所有面板：布局只依赖宽高比，不需要下载任何图片
+  function buildPanelsFromMeta(metas) {
+    var valid = [];
+    for (var i = 0; i < PHOTOS.length; i++) {
+      var m = metas[i];
+      if (m && m.w > 0 && m.h > 0) {
+        valid.push({ entry: PHOTOS[i], nat: m.w / m.h, meta: m });
+      }
+    }
+    if (valid.length !== PHOTOS.length) return false;   // 清单与照片数不符 → 走降级
+
+    slots = buildLayout(valid.map(function (it) { return it.nat; }));
+
+    valid.forEach(function (it, i) {
+      var slot = slots[i];
+      var dphi = slot.dphi, dtheta = slot.dtheta;
+
+      var matteGeo = panelGeo(slot, dphi * 1.10, dtheta * 1.06, R_MATTE);
+      var matte = new THREE.Mesh(matteGeo, new THREE.MeshBasicMaterial({
+        color: 0x0d121b, side: THREE.BackSide, transparent: true, toneMapped: false
+      }));
+      photoGroup.add(matte);
+
+      var haloGeo = panelGeo(slot, dphi * CFG.haloScale, dtheta * CFG.haloScale, R_HALO);
+      var haloCenter = slot.dir.clone().multiplyScalar(CFG.radius * R_HALO);
+      haloGeo.translate(-haloCenter.x, -haloCenter.y, -haloCenter.z);
+      var halo = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({
+        map: haloTexture, transparent: true, opacity: 0, side: THREE.BackSide,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+      }));
+      halo.position.copy(haloCenter);
+      photoGroup.add(halo);
+
+      var faceGeo = panelGeo(slot, dphi, dtheta, R_FACE);
+      var faceCenter = slot.dir.clone().multiplyScalar(CFG.radius * R_FACE);
+      faceGeo.translate(-faceCenter.x, -faceCenter.y, -faceCenter.z);
+      var face = new THREE.Mesh(faceGeo, new THREE.MeshBasicMaterial({
+        color: 0x111820, side: THREE.BackSide, transparent: true, toneMapped: false
+      }));
+      face.position.copy(faceCenter);
+      photoGroup.add(face);
+
+      var p = {
+        slot: slot, matte: matte, halo: halo, face: face, print: null,
+        faceCenter: faceCenter, haloCenter: haloCenter,
+        photo: it.entry, index: i, hover: 0, target: 0, kind: 'photo',
+        aspect: it.nat, thumb: it.meta.thumb, full: it.entry.src, hq: false
+      };
+      slot.photo = p;
+      panels.push(p);
+      hitMeshes.push(face);
+
+      // 画框比例 == 照片比例，cover 裁切系数恒为 1；球面仍需水平镜像
+      rewriteUV(faceGeo, 1, 1, true);
+      p.print = buildPrint(slot, dphi, dtheta, { tex: null });
+    });
+    return true;
+  }
+
+  // 把一张图的纹理换到球面与平面展板上（两者共用同一个贴图对象）
+  function applyPhotoTexture(p, img) {
+    var t = makeTexture(img, p.aspect);
+    p.face.material.map = t.tex;
+    p.face.material.color.set(0xffffff);
+    p.face.material.needsUpdate = true;
+    p.print.material.map = t.tex;
+    p.print.material.needsUpdate = true;
+  }
+
+  // 阶段一：缩略图全量并发（总量不到半兆），画面先完整可见
+  function loadThumbnails(onProgress) {
+    var done = 0;
+    return Promise.all(panels.map(function (p) {
+      return loadImage(p.thumb).then(function (img) {
+        applyPhotoTexture(p, img);
+      }).catch(function () { }).then(function () {
+        done++;
+        if (onProgress) onProgress(done / panels.length);
+      });
+    }));
+  }
+
+  // 阶段二：高清图按当前视线方向优先加载，严格限制并发，避免抢带宽
+  var hqQueue = [];
+  var hqActive = 0;
+  var HQ_CONCURRENCY = 3;
+
+  function pumpHiRes() {
+    while (hqActive < HQ_CONCURRENCY && hqQueue.length) {
+      // 每次取下一张时重新计算视线方向：用户转身后优先级会跟着变
+      var fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      var best = 0, bestDot = -Infinity;
+      for (var i = 0; i < hqQueue.length; i++) {
+        var d = hqQueue[i].slot.dir.dot(fwd);
+        if (d > bestDot) { bestDot = d; best = i; }
+      }
+      var p = hqQueue.splice(best, 1)[0];
+      (function (panel) {
+        hqActive++;
+        loadImage(panel.full).then(function (img) {
+          if (!panel.hq) { applyPhotoTexture(panel, img); panel.hq = true; }
+        }).catch(function () { }).then(function () {
+          hqActive--;
+          pumpHiRes();
+        });
+      })(p);
+    }
   }
 
   /* ---------------- 交互状态 ---------------- */
@@ -1141,19 +1253,33 @@
   $('#photo-count').textContent = String(PHOTOS.length);
   buildIndex();
 
-  var first = panels.filter(function (p) { return p.kind === 'photo'; })[0];
-  if (first) {
-    var ang = yawPitchFromDir(first.slot.dir);
-    state.yaw = ang.yaw + 0.5;
-    state.pitch = ang.pitch;
-    state.intro = { fromYaw: state.yaw, toYaw: ang.yaw, fromPitch: state.pitch, toPitch: ang.pitch, t: 0 };
-  }
-  applyFreeCamera();
+  var metas = window.PHOTO_META;
+  if (metas && buildPanelsFromMeta(metas)) {
+    // 主路径：面板已即时建好，先加载缩略图铺满画面，再按视线补高清
+    var first = panels.filter(function (p) { return p.kind === 'photo'; })[0];
+    if (first) {
+      var ang = yawPitchFromDir(first.slot.dir);
+      state.yaw = ang.yaw + 0.5;
+      state.pitch = ang.pitch;
+      state.intro = { fromYaw: state.yaw, toYaw: ang.yaw, fromPitch: state.pitch, toPitch: ang.pitch, t: 0 };
+    }
+    applyFreeCamera();
 
-  buildPanels().then(function () {
-    loaderEl.classList.add('done');
-    if (!PHOTOS.length) toast('photos/ 目录是空的 — 放入照片后运行 node add-photos.mjs');
-  });
+    loadThumbnails(function (frac) {
+      loaderPct.textContent = Math.round(frac * 100) + '%';
+    }).then(function () {
+      loaderEl.classList.add('done');
+      hqQueue = panels.filter(function (p) { return p.kind === 'photo'; });
+      pumpHiRes();
+    });
+  } else {
+    // 降级路径：没有清单或清单过期时，退回原来的全量加载
+    applyFreeCamera();
+    buildPanelsLegacy().then(function () {
+      loaderEl.classList.add('done');
+    });
+  }
+  if (!PHOTOS.length) toast('photos/ 目录是空的 — 放入照片后运行 node add-photos.mjs');
 
   // 入场缓动
   animate();
